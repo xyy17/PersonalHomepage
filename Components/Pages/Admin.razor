@@ -1,0 +1,473 @@
+@page "/admin"
+@rendermode InteractiveServer
+@using PersonalHomepage.Models
+@using PersonalHomepage.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using System.ComponentModel.DataAnnotations
+@inject IAuthService AuthService
+@inject IUserProfileService UserProfileService
+@inject IGuestMessageService GuestMessageService
+@inject NavigationManager NavigationManager
+
+<PageTitle>管理后台 - 个人主页</PageTitle>
+
+@if (!isAuthenticated)
+{
+    <div class="admin-container">
+        <div class="admin-card">
+            <div class="auth-required">
+                <svg class="lock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" stroke-width="2"/>
+                    <path d="M7 11V7a5 5 0 0110 0v4" stroke-width="2"/>
+                </svg>
+                <h2>需要登录</h2>
+                <p>请先登录以访问管理后台</p>
+                <button class="btn-login" @onclick="GoToLogin">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    前往登录
+                </button>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="admin-container">
+        <div class="admin-header">
+            <div class="admin-title">
+                <h1>管理后台</h1>
+                <p class="admin-welcome">欢迎回来，@adminName</p>
+            </div>
+            <button class="btn-logout" @onclick="HandleLogout">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                退出登录
+            </button>
+        </div>
+
+        <div class="admin-tabs">
+            <button class="admin-tab @(activeTab == "profile" ? "active" : "")" @onclick="@(() => activeTab = "profile")">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                个人资料
+            </button>
+            <button class="admin-tab @(activeTab == "messages" ? "active" : "")" @onclick="@(() => activeTab = "messages")">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" stroke-width="2"/>
+                </svg>
+                留言管理
+            </button>
+        </div>
+
+        @if (activeTab == "profile")
+        {
+            <div class="admin-section">
+                <div class="section-header">
+                    <h2>编辑个人资料</h2>
+                    <p class="section-desc">更新您的主页显示信息</p>
+                </div>
+
+                @if (showSaveSuccess)
+                {
+                    <div class="alert alert-success">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M22 11.08V12a10 10 0 11-5.93-9.14M22 4L12 14.01l-3-3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>保存成功！</span>
+                    </div>
+                }
+
+                <EditForm Model="@editProfile" OnValidSubmit="HandleSaveProfile">
+                    <DataAnnotationsValidator />
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="nickname">昵称 *</label>
+                            <InputText id="nickname" @bind-Value="editProfile.Nickname" class="form-control" />
+                            <ValidationMessage For="() => editProfile.Nickname" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="gender">性别</label>
+                            <InputSelect id="gender" @bind-Value="editProfile.Gender" class="form-control">
+                                <option value="">请选择</option>
+                                <option value="男">男</option>
+                                <option value="女">女</option>
+                                <option value="保密">保密</option>
+                            </InputSelect>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="birthday">生日</label>
+                            <InputDate id="birthday" @bind-Value="editProfile.Birthday" class="form-control" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="location">所在地</label>
+                            <InputText id="location" @bind-Value="editProfile.Location" class="form-control" placeholder="例：中国 · 上海" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="occupation">职业</label>
+                            <InputText id="occupation" @bind-Value="editProfile.Occupation" class="form-control" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="company">公司</label>
+                            <InputText id="company" @bind-Value="editProfile.Company" class="form-control" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="school">学校</label>
+                            <InputText id="school" @bind-Value="editProfile.School" class="form-control" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="email">邮箱</label>
+                            <InputText id="email" @bind-Value="editProfile.Email" class="form-control" type="email" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="wechatId">微信号</label>
+                            <InputText id="wechatId" @bind-Value="editProfile.WeChatId" class="form-control" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="avatarUrl">头像URL</label>
+                            <InputText id="avatarUrl" @bind-Value="editProfile.AvatarUrl" class="form-control" placeholder="https://..." />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="qrCodeUrl">二维码URL</label>
+                            <InputText id="qrCodeUrl" @bind-Value="editProfile.QrCodeUrl" class="form-control" placeholder="https://..." />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="signature">个性签名</label>
+                        <InputText id="signature" @bind-Value="editProfile.Signature" class="form-control" placeholder="一句话介绍自己" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="hobbies">兴趣爱好</label>
+                        <InputText id="hobbies" @bind-Value="editProfile.Hobbies" class="form-control" placeholder="用逗号分隔，例：编程,阅读,旅行" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="bio">个人简介</label>
+                        <InputTextArea id="bio" @bind-Value="editProfile.Bio" class="form-control" rows="4" placeholder="详细介绍自己..." />
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-save" disabled="isSaving">
+                            @if (isSaving)
+                            {
+                                <div class="spinner"></div>
+                            }
+                            else
+                            {
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                    <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" stroke-width="2"/>
+                                    <path d="M17 21v-8H7v8M7 3v5h8" stroke-width="2"/>
+                                </svg>
+                            }
+                            保存修改
+                        </button>
+                        <button type="button" class="btn-cancel" @onclick="HandleCancel" disabled="isSaving">取消</button>
+                    </div>
+                </EditForm>
+            </div>
+        }
+
+        @if (activeTab == "messages")
+        {
+            <div class="admin-section">
+                <div class="section-header">
+                    <h2>留言管理</h2>
+                    <p class="section-desc">管理访客留言，删除不当内容</p>
+                </div>
+
+                @if (showDeleteSuccess)
+                {
+                    <div class="alert alert-success">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M22 11.08V12a10 10 0 11-5.93-9.14M22 4L12 14.01l-3-3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span>删除成功！</span>
+                    </div>
+                }
+
+                <div class="messages-admin">
+                    @if (allMessages != null && allMessages.Count > 0)
+                    {
+                        @foreach (var msg in allMessages)
+                        {
+                            <div class="message-admin-item">
+                                <div class="message-admin-header">
+                                    <div class="guest-info">
+                                        <img src="@msg.GuestAvatar" alt="@msg.GuestName" class="guest-avatar-small" />
+                                        <div>
+                                            <span class="guest-name">@msg.GuestName</span>
+                                            @if (!string.IsNullOrEmpty(msg.GuestEmail))
+                                            {
+                                                <span class="guest-email">@msg.GuestEmail</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="message-meta">
+                                        <span class="message-date">@msg.CreatedDate.ToString("yyyy-MM-dd HH:mm")</span>
+                                        @if (msg.IsRead)
+                                        {
+                                            <span class="status-badge read">已读</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="status-badge unread">未读</span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="message-admin-content">@msg.Content</div>
+                                <div class="message-admin-footer">
+                                    <div class="message-stats">
+                                        <span class="stat">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                                <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" stroke-width="2"/>
+                                            </svg>
+                                            @msg.LikeCount
+                                        </span>
+                                        @if (msg.ParentMessageId.HasValue)
+                                        {
+                                            <span class="stat reply-badge">回复</span>
+                                        }
+                                    </div>
+                                    <button class="btn-delete" @onclick="@(() => ConfirmDelete(msg.Id))">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                            <polyline points="3 6 5 6 21 6" stroke-width="2"/>
+                                            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" stroke-width="2"/>
+                                        </svg>
+                                        删除
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="empty-state-admin">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                <path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <p>暂无留言</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- 删除确认弹窗 -->
+@if (showDeleteModal)
+{
+    <div class="modal-backdrop" @onclick="CancelDelete">
+        <div class="modal-content modal-small" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>确认删除</h3>
+            </div>
+            <div class="modal-body">
+                <p>确定要删除这条留言吗？此操作无法撤销。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-modal btn-modal-danger" @onclick="HandleDelete" disabled="isDeleting">
+                    @if (isDeleting)
+                    {
+                        <div class="spinner spinner-small"></div>
+                    }
+                    else
+                    {
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <polyline points="3 6 5 6 21 6" stroke-width="2"/>
+                            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" stroke-width="2"/>
+                        </svg>
+                    }
+                    删除
+                </button>
+                <button class="btn-modal btn-modal-secondary" @onclick="CancelDelete" disabled="isDeleting">取消</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isAuthenticated = false;
+    private string? adminName;
+    private string activeTab = "profile";
+    private UserProfile? editProfile;
+    private UserProfile? originalProfile;
+    private List<GuestMessage>? allMessages;
+    private bool isSaving = false;
+    private bool isDeleting = false;
+    private bool showSaveSuccess = false;
+    private bool showDeleteSuccess = false;
+    private bool showDeleteModal = false;
+    private int messageToDelete = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isAuthenticated = await AuthService.IsAuthenticatedAsync();
+        if (isAuthenticated)
+        {
+            adminName = await AuthService.GetCurrentAdminNameAsync();
+            await LoadProfile();
+            await LoadMessages();
+        }
+    }
+
+    private async Task LoadProfile()
+    {
+        editProfile = await UserProfileService.GetDefaultProfileAsync();
+        if (editProfile != null)
+        {
+            originalProfile = new UserProfile
+            {
+                Id = editProfile.Id,
+                Nickname = editProfile.Nickname,
+                AvatarUrl = editProfile.AvatarUrl,
+                Signature = editProfile.Signature,
+                Location = editProfile.Location,
+                Gender = editProfile.Gender,
+                Birthday = editProfile.Birthday,
+                Occupation = editProfile.Occupation,
+                Company = editProfile.Company,
+                School = editProfile.School,
+                Hobbies = editProfile.Hobbies,
+                Bio = editProfile.Bio,
+                QrCodeUrl = editProfile.QrCodeUrl,
+                Email = editProfile.Email,
+                WeChatId = editProfile.WeChatId,
+                VisitCount = editProfile.VisitCount,
+                CreatedDate = editProfile.CreatedDate,
+                UpdatedDate = editProfile.UpdatedDate
+            };
+        }
+    }
+
+    private async Task LoadMessages()
+    {
+        allMessages = await GuestMessageService.GetAllMessagesAsync();
+    }
+
+    private void GoToLogin()
+    {
+        NavigationManager.NavigateTo("/login");
+    }
+
+    private async Task HandleLogout()
+    {
+        await AuthService.LogoutAsync();
+        NavigationManager.NavigateTo("/");
+    }
+
+    private async Task HandleSaveProfile()
+    {
+        if (editProfile == null) return;
+
+        isSaving = true;
+        showSaveSuccess = false;
+
+        try
+        {
+            editProfile.UpdatedDate = DateTime.Now;
+            await UserProfileService.UpdateProfileAsync(editProfile.Id, editProfile);
+            originalProfile = new UserProfile
+            {
+                Id = editProfile.Id,
+                Nickname = editProfile.Nickname,
+                AvatarUrl = editProfile.AvatarUrl,
+                Signature = editProfile.Signature,
+                Location = editProfile.Location,
+                Gender = editProfile.Gender,
+                Birthday = editProfile.Birthday,
+                Occupation = editProfile.Occupation,
+                Company = editProfile.Company,
+                School = editProfile.School,
+                Hobbies = editProfile.Hobbies,
+                Bio = editProfile.Bio,
+                QrCodeUrl = editProfile.QrCodeUrl,
+                Email = editProfile.Email,
+                WeChatId = editProfile.WeChatId,
+                VisitCount = editProfile.VisitCount,
+                CreatedDate = editProfile.CreatedDate,
+                UpdatedDate = editProfile.UpdatedDate
+            };
+            showSaveSuccess = true;
+            await Task.Delay(2000);
+            showSaveSuccess = false;
+        }
+        finally
+        {
+            isSaving = false;
+            StateHasChanged();
+        }
+    }
+
+    private void HandleCancel()
+    {
+        if (originalProfile != null && editProfile != null)
+        {
+            editProfile.Nickname = originalProfile.Nickname;
+            editProfile.AvatarUrl = originalProfile.AvatarUrl;
+            editProfile.Signature = originalProfile.Signature;
+            editProfile.Location = originalProfile.Location;
+            editProfile.Gender = originalProfile.Gender;
+            editProfile.Birthday = originalProfile.Birthday;
+            editProfile.Occupation = originalProfile.Occupation;
+            editProfile.Company = originalProfile.Company;
+            editProfile.School = originalProfile.School;
+            editProfile.Hobbies = originalProfile.Hobbies;
+            editProfile.Bio = originalProfile.Bio;
+            editProfile.QrCodeUrl = originalProfile.QrCodeUrl;
+            editProfile.Email = originalProfile.Email;
+            editProfile.WeChatId = originalProfile.WeChatId;
+        }
+    }
+
+    private void ConfirmDelete(int messageId)
+    {
+        messageToDelete = messageId;
+        showDeleteModal = true;
+    }
+
+    private void CancelDelete()
+    {
+        showDeleteModal = false;
+        messageToDelete = 0;
+    }
+
+    private async Task HandleDelete()
+    {
+        if (messageToDelete == 0) return;
+
+        isDeleting = true;
+
+        try
+        {
+            await GuestMessageService.DeleteMessageAsync(messageToDelete);
+            await LoadMessages();
+            showDeleteSuccess = true;
+            await Task.Delay(2000);
+            showDeleteSuccess = false;
+        }
+        finally
+        {
+            isDeleting = false;
+            showDeleteModal = false;
+            messageToDelete = 0;
+            StateHasChanged();
+        }
+    }
+}
